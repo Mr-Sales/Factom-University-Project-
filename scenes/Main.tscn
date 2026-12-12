@@ -66,26 +66,26 @@ valign = 1
 
 [node name="compras" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 12 )
-volume_db = -9.455
+volume_db = -4.728
 
 [node name="vender" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 16 )
 
 [node name="click_exit" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 11 )
-volume_db = -13.0
+volume_db = -7.091
 
 [node name="colocar_maquina" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 13 )
-volume_db = -10.636
+volume_db = -5.909
 
 [node name="click_play" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 9 )
-volume_db = -26.086
+volume_db = -9.541
 
 [node name="melhorar_maquina" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 15 )
-volume_db = -9.541
+volume_db = -4.814
 
 [node name="musica" type="AudioStreamPlayer2D" parent="sons"]
 stream = ExtResource( 14 )
@@ -94,6 +94,6 @@ autoplay = true
 
 [node name="hover" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 10 )
-volume_db = -5.909
+volume_db = -2.364
 
 [connection signal="mouse_entered" from="UI/BackButton" to="UI/BackButton" method="_on_BackButton_mouse_entered"]
