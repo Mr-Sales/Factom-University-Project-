@@ -1,0 +1,15 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+path="res://.import/creeper-death(vender).mp3-6e13ed2850361d6a4723c410b1cae97e.mp3str"
+
+[deps]
+
+source_file="res://random bullshit/efeitos sonoros/creeper-death(vender).mp3"
+dest_files=[ "res://.import/creeper-death(vender).mp3-6e13ed2850361d6a4723c410b1cae97e.mp3str" ]
+
+[params]
+
+loop=false
+loop_offset=0
