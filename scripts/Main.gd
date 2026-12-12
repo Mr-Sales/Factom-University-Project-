@@ -405,6 +405,9 @@ func _cancel_placing():
 	preview.clear()
 	hotbar.set_active("")
 
+func _can_inline(kind, tier):
+	return kind == SPAWNER or (kind == REFINERY and tier == 2)
+
 func _find_belt_at(cell):
 	for b in belts.get_children():
 		for i in range(1, b.path_cells.size() - 1):
@@ -413,15 +416,16 @@ func _find_belt_at(cell):
 	return null
 
 func _check_place(cell, id = placing):
-	if CATALOG[id].kind != SELLER:
-		var belt_info = _find_belt_at(cell)
-		if belt_info != null:
-			for m in machine_list:
-				if m.cell == cell:
-					return {"ok": false, "why": "Já tem uma máquina aqui"}
-				if m.cell.distance_to(cell) < 1.4:
-					return {"ok": false, "why": "Muito perto de outra máquina"}
-			return {"ok": true, "why": "", "inline_belt": belt_info}
+	var belt_info = _find_belt_at(cell)
+	if belt_info != null:
+		if not _can_inline(CATALOG[id].kind, CATALOG[id].get("tier", 1)):
+			return {"ok": false, "why": "Essa máquina não pode ficar em cima de esteira"}
+		for m in machine_list:
+			if m.cell == cell:
+				return {"ok": false, "why": "Já tem uma máquina aqui"}
+			if m.cell.distance_to(cell) < 1.4:
+				return {"ok": false, "why": "Muito perto de outra máquina"}
+		return {"ok": true, "why": "", "inline_belt": belt_info}
 
 	if occupied.has(cell):
 		return {"ok": false, "why": "Esse espaço está ocupado"}
@@ -852,11 +856,10 @@ func _plan_move(m, new_cell):
 	return plans
 
 func _check_move(m, cell):
-	var belt_info = null
-	if m.kind != SELLER:
-		belt_info = _find_belt_at(cell)
-
+	var belt_info = _find_belt_at(cell)
 	if belt_info != null:
+		if not _can_inline(m.kind, m.tier):
+			return {"ok": false, "why": "Essa máquina não pode ficar em cima de esteira"}
 		if belt_info.belt.source == m or belt_info.belt.target == m:
 			return {"ok": false, "why": "Não dá para colocar em cima da própria esteira"}
 		for o in machine_list:
