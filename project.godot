@@ -12,7 +12,7 @@ config_version=4
 
 config/name="factom"
 run/main_scene="res://scenes/MainMenu.tscn"
-config/icon="res://random bullshit/icon.png"
+config/icon="res://random bullshit/logo.png"
 
 [autoload]
 
