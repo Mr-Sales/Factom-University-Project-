@@ -113,6 +113,11 @@ func _refresh_icon():
 
 # ---------- esteiras ----------
 
+func move_to(new_cell):
+	cell = new_cell
+	position = new_cell * CELL
+	_home = position
+
 func add_output(belt):
 	outputs.append(belt)
 

@@ -82,6 +82,10 @@ var toast = null
 var toast_tween = null
 var money_tween = null
 
+# váriaveis para conseguir mover maquinas já colocadas
+var moving = null
+var move_ghost = null
+
 onready var machines = $Machines
 onready var belts = $Belts
 onready var preview = $Preview
@@ -408,8 +412,8 @@ func _find_belt_at(cell):
 				return {"belt": b, "index": i}
 	return null
 
-func _check_place(cell):
-	if placing == "start":
+func _check_place(cell, id = placing):
+	if CATALOG[id].kind != SELLER:
 		var belt_info = _find_belt_at(cell)
 		if belt_info != null:
 			for m in machine_list:
@@ -440,7 +444,7 @@ func _confirm_placing():
 	_cancel_placing()
 
 func _do_place(id, cell):
-	var chk = _check_place(cell)
+	var chk = _check_place(cell, id)
 	var price = _price(id)
 	var is_free = not free_used.get(id, false)
 	money -= price
@@ -449,8 +453,8 @@ func _do_place(id, cell):
 	m.paid = price
 	m.was_free = is_free
 
-	if id == "start" and chk.get("inline_belt", null) != null:
-		_setup_inline_start(m, chk.inline_belt)
+	if chk.get("inline_belt", null) != null:
+		_setup_inline_belt(m, chk.inline_belt)
 
 	$sons/colocar_maquina.play()
 	m.place_fx()
@@ -458,8 +462,9 @@ func _do_place(id, cell):
 	_update_ui()
 	return m
 
-func _setup_inline_start(m, belt_info):
-	m.set_inline(true)
+func _setup_inline_belt(m, belt_info):
+	if m.kind == SPAWNER:
+		m.set_inline(true)
 	var old_belt = belt_info.belt
 	var idx = belt_info.index
 	var path = old_belt.path_cells
@@ -491,6 +496,9 @@ func _setup_inline_start(m, belt_info):
 				it.get_parent().remove_child(it)
 				b2.add_child(it)
 				b2.items.append(it)
+
+	occupied[m.cell] = true
+
 
 # ---------- balão de opções ----------
 
@@ -544,6 +552,7 @@ func _menu_options(m, page):
 		# Fim e Refinarias agora têm a opção de Upgrade!
 		if m.kind == REFINERY or m.kind == SELLER:
 			opts.append({"id": "upgrade", "text": "Upgrade", "enabled": true})
+		opts.append({"id": "move", "text": "Mover", "enabled": true})
 		opts.append({"id": "sell", "text": "Vender  $" + str(_sell_refund(m)), "enabled": true})
 	return opts
 
@@ -584,6 +593,10 @@ func _on_option(id):
 		_show_menu_page(m, "config")
 	elif id == "back":
 		_show_menu_page(m, "main")
+	elif id == "move":
+		_close_menu()
+		_start_move(m)
+	
 	elif id == "sell":
 		_show_menu_page(m, "sell")
 		var n = _belts_of(m).size()
@@ -790,12 +803,138 @@ func _try_link():
 	target.bump()
 	target.spawn_ring(Color(0.3, 0.95, 0.5, 0.9))
 
+# ---------- mover máquina ----------
+
+func _start_move(m):
+	_cancel_all()
+	moving = m
+	move_ghost = MachineScene.instance()
+	_configure_machine(move_ghost, m.machine_id)
+	move_ghost.z_index = 10
+	move_ghost.position = m.position
+	add_child(move_ghost)
+	move_ghost.set_process(false)
+	move_ghost.set_inline(m.is_inline)
+	m.modulate = Color(1, 1, 1, 0.35)
+	last_cell = NO_CELL
+	_toast("Clique no novo lugar (Esc cancela)", 4.0)
+
+func _cancel_move():
+	if moving != null:
+		moving.modulate = Color.white
+	moving = null
+	if move_ghost != null:
+		move_ghost.queue_free()
+		move_ghost = null
+	preview.clear()
+
+# Simula o movimento sem mexer em nada. Devolve os caminhos novos das esteiras, ou null se alguma não couber.
+func _plan_move(m, new_cell):
+	var blocked = occupied.duplicate()
+	var old = _belts_of(m)
+	for b in old:
+		for i in range(1, b.path_cells.size() - 1):
+			blocked.erase(b.path_cells[i])
+	blocked.erase(m.cell)
+	blocked[new_cell] = true
+	var plans = []
+	for b in old:
+		var s = b.source
+		var t = b.target
+		var from_cell = new_cell if s == m else s.cell
+		var to_cell = new_cell if t == m else t.cell
+		var p = Pathfinder.find_path(from_cell, to_cell, blocked)
+		if p.empty():
+			return null
+		for i in range(1, p.size() - 1):
+			blocked[p[i]] = true
+		plans.append({"src": s, "tgt": t, "path": p})
+	return plans
+
+func _check_move(m, cell):
+	var belt_info = null
+	if m.kind != SELLER:
+		belt_info = _find_belt_at(cell)
+
+	if belt_info != null:
+		if belt_info.belt.source == m or belt_info.belt.target == m:
+			return {"ok": false, "why": "Não dá para colocar em cima da própria esteira"}
+		for o in machine_list:
+			if o != m and o.cell.distance_to(cell) < 1.4:
+				return {"ok": false, "why": "Muito perto de outra máquina"}
+	else:
+		if occupied.has(cell):
+			return {"ok": false, "why": "Esse espaço está ocupado"}
+		for o in machine_list:
+			if o != m and o.cell.distance_to(cell) < MIN_MACHINE_DISTANCE:
+				return {"ok": false, "why": "Muito perto de outra máquina"}
+
+	var plans = _plan_move(m, cell)
+	if plans == null:
+		return {"ok": false, "why": "As esteiras não conseguem chegar lá"}
+	return {"ok": true, "why": "", "plans": plans, "inline_belt": belt_info}
+
+
+func _update_move_ghost(delta):
+	var over_ui = _over_hotbar()
+	move_ghost.visible = not over_ui
+	if over_ui:
+		last_cell = NO_CELL
+		preview.clear()
+		return
+	var cell = _world_to_cell(_mouse_world())
+	if cell != last_cell:
+		last_cell = cell
+		if cell == moving.cell:
+			move_ghost.modulate = Color(1, 1, 1, 0.7)
+			preview.clear()
+		else:
+			var chk = _check_move(moving, cell)
+			move_ghost.modulate = Color(1, 1, 1, 0.7) if chk.ok else Color(1, 0.35, 0.35, 0.7)
+			if moving.kind == SPAWNER:
+				move_ghost.set_inline(moving.is_inline or chk.get("inline_belt", null) != null)
+			if chk.ok:
+				var paths = []
+				for p in chk.plans:
+					paths.append(p.path)
+				preview.show_paths(paths, true)
+			else:
+				preview.clear()
+	move_ghost.position = move_ghost.position.linear_interpolate(cell * CELL, 1.0 - exp(-30.0 * delta))
+
+func _confirm_move():
+	if _over_hotbar():
+		return
+	var m = moving
+	var cell = _world_to_cell(_mouse_world())
+	if cell == m.cell:
+		_cancel_move()
+		return
+	var chk = _check_move(m, cell)
+	if not chk.ok:
+		_toast(chk.why)
+		return
+	for b in _belts_of(m):
+		_remove_belt(b)
+	occupied.erase(m.cell)
+	m.move_to(cell)
+	occupied[cell] = true
+	for p in chk.plans:
+		_build_belt(p.src, p.tgt, p.path)
+	if chk.get("inline_belt", null) != null:
+		_setup_inline_belt(m, chk.inline_belt)
+	_cancel_move()
+	m.place_fx()
+	$sons/colocar_maquina.play()
+
+
 # ---------- laço principal e entradas ----------
 
 func _cancel_all():
 	_cancel_placing()
 	_cancel_connect()
 	_close_menu()
+	_cancel_move()
 	if upgrade_window != null:
 		upgrade_window.close()
 
@@ -806,6 +945,8 @@ func _process(delta):
 		_update_ghost(delta)
 	elif connect_from != null:
 		_update_connect_hover()
+	elif moving != null:
+		_update_move_ghost(delta)
 
 func _update_ghost(delta):
 	var over_ui = _over_hotbar()
@@ -839,6 +980,8 @@ func _on_left_click():
 		_confirm_placing()
 	elif connect_from != null:
 		_try_link()
+	elif moving != null:
+		_confirm_move()
 	else:
 		var m = _machine_at(_mouse_world())
 		if m != null:
