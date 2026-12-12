@@ -786,7 +786,6 @@ func _try_link():
 	var src = connect_from
 	_cancel_connect()
 	_build_belt(src, target, chk.path)
-	$sons/esteiras.play()
 	src.bump()
 	target.bump()
 	target.spawn_ring(Color(0.3, 0.95, 0.5, 0.9))
