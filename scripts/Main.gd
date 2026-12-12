@@ -624,6 +624,7 @@ func _buy_speed(m):
 		_toast("Dinheiro insuficiente")
 		return
 	money -= cost
+	$sons/melhorar_maquina.play()
 	m.upgrade_speed()
 	m.upgrade_fx()
 	_update_ui()
@@ -636,6 +637,7 @@ func _buy_multiplier(m):
 		_toast("Dinheiro insuficiente")
 		return
 	money -= cost
+	$sons/melhorar_maquina.play()
 	m.upgrade_multiplier()
 	m.upgrade_fx()
 	_update_ui()
@@ -659,6 +661,7 @@ func _buy_convert(m):
 		_toast("Dinheiro insuficiente")
 		return
 	money -= cost
+	$sons/melhorar_maquina.play()
 	m.set_mode("refine")
 	m.upgrade_fx()
 	_update_ui()
@@ -695,7 +698,7 @@ func _remove_belt(b):
 
 func _sell_machine(m):
 	_close_menu()
-	$sons/click_exit.play() # como ele parece uma explosão fica legal para destruir
+	$sons/vender.play() # como ele parece uma explosão fica legal para destruir
 	var refund = _sell_refund(m)
 	var pos = m.cell * CELL
 	for b in _belts_of(m):
@@ -783,6 +786,7 @@ func _try_link():
 	var src = connect_from
 	_cancel_connect()
 	_build_belt(src, target, chk.path)
+	$sons/esteiras.play()
 	src.bump()
 	target.bump()
 	target.spawn_ring(Color(0.3, 0.95, 0.5, 0.9))

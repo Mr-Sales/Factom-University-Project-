@@ -94,12 +94,15 @@ autoplay = true
 
 [node name="hover" type="AudioStreamPlayer" parent="."]
 stream = ExtResource( 8 )
+volume_db = -5.909
 
 [node name="click_play" type="AudioStreamPlayer" parent="."]
 stream = ExtResource( 9 )
+volume_db = -17.727
 
 [node name="click_exit" type="AudioStreamPlayer" parent="."]
 stream = ExtResource( 10 )
+volume_db = -16.545
 
 [connection signal="mouse_entered" from="CenterContainer/VBoxContainer/PlayButton" to="." method="_on_PlayButton_mouse_entered"]
 [connection signal="mouse_entered" from="CenterContainer/VBoxContainer/QuitButton" to="." method="_on_QuitButton_mouse_entered"]
