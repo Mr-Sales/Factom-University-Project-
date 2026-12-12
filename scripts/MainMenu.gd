@@ -11,7 +11,7 @@ const PONTO_DEDOS = Vector2(125, 670)   # pixel entre os dedos, dentro da imagem
 const DISTANCIA_GARRA = 800.0           # quanto a garra sobe até sair da tela
 const ESTEIRA_Y = 0.83                  # altura da esteira, em proporção da tela
 const CENTRO_X = 0.5                    # x da máquina, em proporção da tela
-const FIM_X = 0.97                      # x onde o item some, em proporção da tela
+const FIM_X = 1                         # x onde o item some, em proporção da tela
 
 onready var play_button = $CenterContainer/VBoxContainer/PlayButton
 onready var quit_button = $CenterContainer/VBoxContainer/QuitButton
@@ -52,10 +52,20 @@ func _ready():
 	_ciclo()
 
 func _on_play_pressed():
+	$click_play.play()
 	get_tree().change_scene("res://scenes/Main.tscn")
 
+func _on_PlayButton_mouse_entered():
+	$hover.play()
+
+
 func _on_quit_pressed():
+	$click_exit.play()
 	get_tree().quit()
+
+func _on_QuitButton_mouse_entered():
+	$hover.play()
+
 
 # ---------- Máquina ----------
 
@@ -154,3 +164,7 @@ func _levar_item(item):
 	if not is_inside_tree(): return
 
 	item.queue_free()
+
+
+
+

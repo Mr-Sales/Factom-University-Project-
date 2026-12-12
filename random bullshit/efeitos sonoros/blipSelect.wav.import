@@ -1,0 +1,23 @@
+[remap]
+
+importer="wav"
+type="AudioStreamSample"
+path="res://.import/blipSelect.wav-2d083d75b6a8c0e8f94be59895378c8f.sample"
+
+[deps]
+
+source_file="res://random bullshit/efeitos sonoros/blipSelect.wav"
+dest_files=[ "res://.import/blipSelect.wav-2d083d75b6a8c0e8f94be59895378c8f.sample" ]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=0
