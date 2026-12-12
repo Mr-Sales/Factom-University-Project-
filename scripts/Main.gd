@@ -344,6 +344,7 @@ func _buy_upgrade(id):
 		return
 	money -= info.price
 	purchased[id] = true
+	$sons/compras.play()
 	var u = upgrade_defs[id]
 	_apply_upgrade(u)
 	upgrade_window.close()
@@ -451,6 +452,7 @@ func _do_place(id, cell):
 	if id == "start" and chk.get("inline_belt", null) != null:
 		_setup_inline_start(m, chk.inline_belt)
 
+	$sons/colocar_maquina.play()
 	m.place_fx()
 	hotbar.pulse(id)
 	_update_ui()
@@ -693,6 +695,7 @@ func _remove_belt(b):
 
 func _sell_machine(m):
 	_close_menu()
+	$sons/click_exit.play() # como ele parece uma explosão fica legal para destruir
 	var refund = _sell_refund(m)
 	var pos = m.cell * CELL
 	for b in _belts_of(m):

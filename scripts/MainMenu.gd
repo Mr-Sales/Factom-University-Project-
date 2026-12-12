@@ -49,6 +49,8 @@ func _ready():
 	quit_button.connect("pressed", self, "_on_quit_pressed")
 	play_button.grab_focus()
 
+	play_button.connect("focus_entered", self, "_on_PlayButton_mouse_entered")
+	quit_button.connect("focus_entered", self, "_on_QuitButton_mouse_entered")
 	_ciclo()
 
 func _on_play_pressed():
