@@ -1,0 +1,15 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+path="res://.import/The Facsimile - Amos Roddy.mp3-7948d290300e92e4daab27bdbd65957c.mp3str"
+
+[deps]
+
+source_file="res://random bullshit/musicas/The Facsimile - Amos Roddy.mp3"
+dest_files=[ "res://.import/The Facsimile - Amos Roddy.mp3-7948d290300e92e4daab27bdbd65957c.mp3str" ]
+
+[params]
+
+loop=true
+loop_offset=0
