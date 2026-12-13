@@ -1,0 +1,15 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+path="res://.import/melhorar_maquina.mp3-104f53232e59d2d03f29463f3bbaccf9.mp3str"
+
+[deps]
+
+source_file="res://random bullshit/efeitos sonoros/melhorar_maquina.mp3"
+dest_files=[ "res://.import/melhorar_maquina.mp3-104f53232e59d2d03f29463f3bbaccf9.mp3str" ]
+
+[params]
+
+loop=false
+loop_offset=0

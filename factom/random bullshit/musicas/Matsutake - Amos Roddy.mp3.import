@@ -1,0 +1,15 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+path="res://.import/Matsutake - Amos Roddy.mp3-c72f58b2bd3b2c914b448425c922bd6f.mp3str"
+
+[deps]
+
+source_file="res://random bullshit/musicas/Matsutake - Amos Roddy.mp3"
+dest_files=[ "res://.import/Matsutake - Amos Roddy.mp3-c72f58b2bd3b2c914b448425c922bd6f.mp3str" ]
+
+[params]
+
+loop=true
+loop_offset=0

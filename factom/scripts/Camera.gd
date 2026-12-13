@@ -40,6 +40,15 @@ func _unhandled_input(event):
 			_zoom_to(target_zoom / zoom_step)
 		elif event.button_index == BUTTON_WHEEL_DOWN:
 			_zoom_to(target_zoom * zoom_step)
+
+	# --- rafael: ---
+	elif event is InputEventKey and event.pressed:
+		if event.scancode == KEY_I:
+			_zoom_center(target_zoom / zoom_step)
+		elif event.scancode == KEY_O:
+			_zoom_center(target_zoom * zoom_step)
+	# ------------------------------------------
+
 	elif event is InputEventMouseMotion:
 		if event.button_mask & (BUTTON_MASK_RIGHT | BUTTON_MASK_MIDDLE):
 			var d = event.relative * zoom.x
@@ -52,3 +61,9 @@ func _zoom_to(new_zoom):
 	var m = get_viewport().get_mouse_position() - get_viewport_rect().size / 2
 	target_pos += m * (target_zoom - new_zoom)
 	target_zoom = new_zoom
+
+#função pro zoom rafael:
+
+func _zoom_center(new_zoom):
+	target_zoom = clamp(new_zoom, zoom_min, zoom_max)
+

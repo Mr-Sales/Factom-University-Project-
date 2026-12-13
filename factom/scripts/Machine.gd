@@ -14,48 +14,46 @@ const SHAPE_NAMES = {
 	"diamond": "losangulo",
 }
 
-# fração do tamanho da máquina que o ícone ocupa
+const CELL = 60.0
 const ICON_RATIO = 0.6
-# raio visual do estado na tela (46 px do sprite * escala 3 / 2). Usado para clique e anel de destaque
 const HIT_RADIUS = 69.0
-
-# Se a cor da máquina já bastar para identificar a forma, coloque false
 const SHOW_SHAPE_ICON = true
 
-# ---------- processamento das refinarias ----------
-# Cada item fica na máquina por BASE_PROCESS_TIME / SPEED_MULTS[nível] segundos, um de cada vez.
-# O resto espera na fila. Se a fila encher (QUEUE_MAX), o item que chegar é perdido.
 const BASE_PROCESS_TIME = 3.0
-const SPEED_MULTS = [1.0, 1.5, 2.0, 3.0]    # um valor por nível de velocidade (0 a 3)
+const SPEED_MULTS = [1.0, 1.5, 2.0, 3.0]
 const MAX_SPEED_LEVEL = 3
 const QUEUE_MAX = 6
 
 export(Kind) var kind = Kind.SPAWNER
 export var display_size = 64.0
-export var spawn_interval = 0.7    # a cada quantos segundos o Início cospe um item EM CADA esteira de saída
+export var spawn_interval = 0.7
 export var accepted_shape = "circle"
 
-# Definidos pelo Main
-var machine_id = ""             # id no catálogo ("circle", "hexagon"...)
-var tier = 1                    # 1 = refina o minério da própria forma; 2 = evolui outra forma
-var source_shape = ""           # só tier 2: forma (já refinada) que ele recebe para evoluir
-var mode = "refine"             # tier 1: sempre "refine"; tier 2: "evolve" (evolui) ou "refine" (refina)
+var machine_id = ""
+var tier = 1
+var source_shape = ""
+var mode = "refine"
 var speed_level = 0
-var spawn_filter = ""           # só Início: "" = todas as formas liberadas, ou uma forma só
-var paid = 0                    # quanto foi pago por ela (0 se foi a unidade grátis). A venda devolve metade disso
-var was_free = false            # foi a unidade grátis do catálogo? (vendê-la devolve o "grátis" ao jogador)
+var multiplier_level = 0        # 0 = 1x, 1 = 2x, 2 = 3x, 3 = 4x (só para o Fim)
+var spawn_filter = ""
+var paid = 0
+var was_free = false
 
-var spawn_shapes = ["circle"]   # formas que o gerador produz (em ciclo)
-var cell = Vector2.ZERO         # posição na grade (definida pelo Main)
-var outputs = []                # esteiras de saída
-var out_index = 0               # para alternar entre as saídas
+# Modo em esteira (AFND inline)
+var is_inline = false
+var inline_queue = []
+
+var spawn_shapes = ["circle"]
+var cell = Vector2.ZERO
+var outputs = []
+var out_index = 0
 var spawn_timer = 0.0
 
-var queue = []                  # itens esperando para serem processados
-var current = null              # item sendo processado agora
+var queue = []
+var current = null
 var progress = 0.0
 
-var ring_mode = ""              # "", "source", "selected", "ok", "bad"
+var ring_mode = ""
 var _t = 0.0
 var _home = Vector2.ZERO
 var _tween = null
@@ -64,32 +62,37 @@ var icon_sprite = null
 onready var sprite = $Sprite
 
 func _ready():
+	randomize()
 	_home = position
 	_tween = Tween.new()
 	add_child(_tween)
 	Sprites.apply(sprite, _sprite_name())
 	sprite.scale = Vector2.ONE * Sprites.PIXEL_SCALE
-	sprite.show_behind_parent = true   # assim o _draw (barra de progresso etc.) fica por cima do sprite
+	sprite.show_behind_parent = true
 	_refresh_icon()
+
+func set_inline(val):
+	is_inline = val
+	Sprites.apply(sprite, _sprite_name())
+	_refresh_icon()
+	update()
 
 func _sprite_name():
 	match kind:
 		Kind.SPAWNER:
-			return "estado_inicio"
+			return "estado_inicio_limpo" if is_inline else "estado_inicio"
 		Kind.SELLER:
 			return "estado_fim"
 		_:
-			# refinarias: o estado segue o nome da forma (estado_circulo, estado_quadrado...)
 			return "estado_" + SHAPE_NAMES[accepted_shape]
 
-# Nome do ícone que aparece no centro da máquina ("" = sem ícone)
 func _icon_name():
 	if kind == Kind.REFINERY and SHAPE_NAMES.has(accepted_shape):
 		var n = SHAPE_NAMES[accepted_shape]
 		if tier == 2 and mode == "refine":
-			n += "_branco"      # refinadora: ícone branco
+			n += "_branco"
 		return n
-	if kind == Kind.SPAWNER and spawn_filter != "" and SHAPE_NAMES.has(spawn_filter):
+	if kind == Kind.SPAWNER and not is_inline and spawn_filter != "" and SHAPE_NAMES.has(spawn_filter):
 		return SHAPE_NAMES[spawn_filter]
 	return ""
 
@@ -110,14 +113,17 @@ func _refresh_icon():
 
 # ---------- esteiras ----------
 
+func move_to(new_cell):
+	cell = new_cell
+	position = new_cell * CELL
+	_home = position
+
 func add_output(belt):
 	outputs.append(belt)
 
 func remove_output(belt):
 	outputs.erase(belt)
 
-# Escolhe a próxima esteira de saída (em rodízio) que tem espaço na entrada.
-# Retorna null se nenhuma tiver (ou se não houver saídas).
 func _next_free_output():
 	var n = outputs.size()
 	for i in range(n):
@@ -131,8 +137,12 @@ func _process(delta):
 	if ring_mode != "":
 		_t += delta
 		update()
+
 	if kind == Kind.SPAWNER:
-		_tick_spawner(delta)
+		if is_inline:
+			_process_inline(delta)
+		else:
+			_tick_spawner(delta)
 	elif kind == Kind.REFINERY:
 		_tick_refinery(delta)
 
@@ -142,34 +152,64 @@ func _tick_spawner(delta):
 	spawn_timer += delta
 	if spawn_timer < spawn_interval:
 		return
-	spawn_timer = fmod(spawn_timer, spawn_interval)   # mantém o ritmo certo mesmo com quadros longos
+	spawn_timer = fmod(spawn_timer, spawn_interval)
 	var pool = spawn_shapes
 	if spawn_filter != "":
 		pool = [spawn_filter]
 	if pool.empty():
 		return
-	# TODAS as esteiras de saída recebem um item a cada spawn_interval, então a velocidade
-	# de cada esteira não muda conforme o número de esteiras ligadas ao Início.
+
 	for out in outputs:
 		if not out.can_accept():
-			continue   # entrada ocupada: pula esta rodada (o próximo item respeita a distância mínima)
-		# cada saída tem o seu próprio ciclo de formas (círculo, triângulo, círculo...)
+			continue
 		var shape = pool[out.emit_count % pool.size()]
 		out.emit_count += 1
 		var item = ItemScene.instance()
 		item.setup(shape)
 		out.add_item(item)
 
+# ---------- Mecânica do Início na Esteira (AFND Inline) ----------
+
+func _process_inline(_delta):
+	if inline_queue.empty() or outputs.empty():
+		return
+	var out = _next_free_output()
+	if out != null:
+		var next_item = inline_queue.pop_front()
+		remove_child(next_item)
+		next_item.visible = true
+		out.add_item(next_item)
+
+func _handle_inline_receive(item):
+	if item.get_parent() != null:
+		item.get_parent().remove_child(item)
+	add_child(item)
+	item.visible = false
+	inline_queue.append(item)
+
+	if item.refined:
+		var pool = spawn_shapes
+		if not pool.empty():
+			var random_shape = pool[randi() % pool.size()]
+			var extra = ItemScene.instance()
+			extra.setup(random_shape)
+			add_child(extra)
+			extra.visible = false
+			inline_queue.append(extra)
+
+		bump(0.18)
+		spawn_ring(Color(0.86, 0.73, 0.63, 0.9))
+	else:
+		bump(0.08)
+
 # ---------- refinarias ----------
 
 func process_time():
 	return BASE_PROCESS_TIME / SPEED_MULTS[speed_level]
 
-# Quantos itens estão na máquina (fila + o que está sendo processado)
 func load_count():
 	return queue.size() + (1 if current != null else 0)
 
-# Esse item serve para essa máquina?
 func accepts(item):
 	if kind != Kind.REFINERY:
 		return true
@@ -190,9 +230,6 @@ func _tick_refinery(delta):
 		_finish()
 
 func _finish():
-	# Sem esteira de saída (ex.: ela foi vendida): o item processado se perde, como antes.
-	# Com esteiras, mas todas com a entrada ocupada: o item fica pronto aqui esperando um espaço
-	# (a barra fica cheia e a fila vai enchendo), em vez de encostar no item da frente.
 	var out = null
 	if not outputs.empty():
 		out = _next_free_output()
@@ -202,7 +239,7 @@ func _finish():
 	current = null
 	progress = 0.0
 	if tier == 2 and item.refined and item.shape == source_shape:
-		item.evolve(accepted_shape)     # círculo refinado -> octógono (e por aí vai)
+		item.evolve(accepted_shape)
 	else:
 		item.refine()
 	remove_child(item)
@@ -214,18 +251,27 @@ func _finish():
 	bump(0.06)
 	update()
 
-# Chamado pela esteira quando um item chega aqui
 func receive(item):
 	match kind:
-		Kind.REFINERY:
-			if accepts(item) and not outputs.empty() and load_count() < QUEUE_MAX:
-				item.get_parent().remove_child(item)
-				add_child(item)
-				item.visible = false
-				queue.append(item)
-				update()
+		Kind.SPAWNER:
+			if is_inline:
+				_handle_inline_receive(item)
 			else:
 				item.queue_free()
+		Kind.REFINERY:
+			if accepts(item):
+				_spawn_feedback(true)
+				if not outputs.empty() and load_count() < QUEUE_MAX:
+					item.get_parent().remove_child(item)
+					add_child(item)
+					item.visible = false
+					queue.append(item)
+					update()
+				else:
+					item.queue_free()
+					update()
+			else:
+				_spit_item(item)
 				update()
 		Kind.SELLER:
 			get_tree().call_group("main", "sell", item.shape, item.refined, self)
@@ -233,9 +279,76 @@ func receive(item):
 		_:
 			item.queue_free()
 
+# ---------- Cuspida do Item Rejeitado ----------
+
+func _find_free_spot():
+	var main_nodes = get_tree().get_nodes_in_group("main")
+	var occupied = {}
+	if not main_nodes.empty():
+		occupied = main_nodes[0].occupied
+
+	var candidates = [
+		Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT,
+		Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)
+	]
+	candidates.shuffle()
+
+	for d in candidates:
+		var target_cell = cell + d
+		if not occupied.has(target_cell):
+			return target_cell * CELL
+
+	return position + Vector2(rand_range(-55, 55), rand_range(-55, 55))
+
+func _spit_item(item):
+	var land_pos = _find_free_spot()
+	var start_pos = position
+	var shape = item.shape
+
+	_spawn_feedback(false)
+	bump(0.18)
+	shake(5.0)
+
+	if item.get_parent() != null:
+		item.get_parent().remove_child(item)
+	get_parent().add_child(item)
+	item.position = start_pos
+	item.z_index = 20
+	item.visible = true
+
+	var tw = Tween.new()
+	item.add_child(tw)
+
+	var tempo = 0.42
+	tw.interpolate_property(item, "position:x", start_pos.x, land_pos.x, tempo, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.interpolate_property(item, "rotation", 0.0, PI * (2.0 if randf() > 0.5 else -2.0), tempo, Tween.TRANS_LINEAR)
+
+	var apex_y = min(start_pos.y, land_pos.y) - 45.0
+	tw.interpolate_property(item, "position:y", start_pos.y, apex_y, tempo * 0.45, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.interpolate_property(item, "position:y", apex_y, land_pos.y, tempo * 0.55, Tween.TRANS_QUAD, Tween.EASE_IN, tempo * 0.45)
+
+	tw.start()
+	yield(tw, "tween_all_completed")
+
+	if not is_inside_tree():
+		if is_instance_valid(item):
+			item.queue_free()
+		return
+
+	get_tree().call_group("main", "sell_rejected", shape, land_pos)
+
+	var tw_pop = Tween.new()
+	item.add_child(tw_pop)
+	tw_pop.interpolate_property(item, "scale", item.scale, item.scale * 1.3, 0.08)
+	tw_pop.interpolate_property(item, "modulate:a", 1.0, 0.0, 0.12, Tween.TRANS_QUAD, Tween.EASE_IN, 0.08)
+	tw_pop.start()
+	yield(tw_pop, "tween_all_completed")
+
+	if is_instance_valid(item):
+		item.queue_free()
+
 # ---------- upgrades ----------
 
-# Retorna false se já estiver no máximo
 func upgrade_speed():
 	if speed_level >= MAX_SPEED_LEVEL:
 		return false
@@ -243,18 +356,26 @@ func upgrade_speed():
 	update()
 	return true
 
-# Tier 2: troca entre "evolve" e "refine"
+func get_multiplier():
+	return 1 + multiplier_level
+
+func upgrade_multiplier():
+	if multiplier_level >= 3:
+		return false
+	multiplier_level += 1
+	update()
+	return true
+
 func set_mode(new_mode):
 	mode = new_mode
 	_refresh_icon()
 	update()
 
-# Início: escolhe uma forma só ("" volta para todas)
 func set_filter(shape):
 	spawn_filter = shape
 	_refresh_icon()
 
-# ---------- destaque (anel ao redor) ----------
+# ---------- destaque e desenho ----------
 
 func set_ring(mode_name):
 	ring_mode = mode_name
@@ -265,38 +386,42 @@ func _draw():
 	_draw_ring()
 	if kind == Kind.REFINERY:
 		_draw_status()
+	elif kind == Kind.SELLER:
+		_draw_seller_status()
 
 func _draw_ring():
 	var r = HIT_RADIUS + 5.0
 	match ring_mode:
-		"source":      # máquina de onde a esteira vai sair: verde pulsando
+		"source":
 			var a = 0.7 + 0.3 * sin(_t * 6.0)
 			draw_circle(Vector2.ZERO, r, Color(0.3, 0.95, 0.5, 0.15))
 			draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(0.3, 0.95, 0.5, a), 5.0, true)
-		"selected":    # máquina com o balão aberto
+		"selected":
 			draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(1, 1, 1, 0.85), 3.0, true)
-		"ok":          # destino válido
+		"ok":
 			draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(0.3, 0.95, 0.5, 0.9), 4.0, true)
-		"bad":         # destino inválido
+		"bad":
 			draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(1, 0.35, 0.35, 0.9), 4.0, true)
 
-# Indicadores da refinaria: nível de velocidade, barra de progresso e fila
 func _draw_status():
-	# 3 quadradinhos acima do ícone: um aceso por nível de velocidade
 	for i in range(MAX_SPEED_LEVEL):
 		var c = Color(1, 0.85, 0.3, 1) if i < speed_level else Color(0, 0, 0, 0.35)
 		draw_rect(Rect2(-17 + i * 12, -38, 10, 6), c)
-	# barra de progresso abaixo do ícone
 	var w = 56.0
 	draw_rect(Rect2(-w / 2.0, 26, w, 8), Color(0, 0, 0, 0.45))
 	if current != null:
 		var k = clamp(progress / process_time(), 0.0, 1.0)
 		draw_rect(Rect2(-w / 2.0, 26, w * k, 8), Color(1, 1, 1, 0.9))
-	# fila: uma bolinha por item esperando (vermelha quando a máquina está lotada)
 	var n = queue.size()
 	var qc = Color(1, 0.4, 0.4, 0.95) if load_count() >= QUEUE_MAX else Color(1, 0.85, 0.3, 0.95)
 	for i in range(n):
 		draw_circle(Vector2((i - (n - 1) / 2.0) * 9.0, 46), 3.5, qc)
+
+# Indicador de luzes de multiplicador para a máquina FIM
+func _draw_seller_status():
+	for i in range(3):
+		var c = Color(0.3, 1.0, 0.5, 1) if i < multiplier_level else Color(0, 0, 0, 0.35)
+		draw_rect(Rect2(-17 + i * 12, -38, 10, 6), c)
 
 # ---------- efeitos de "game feel" ----------
 
@@ -308,7 +433,6 @@ func _reset_fx():
 	position = _home
 	modulate = Color.white
 
-# Anima uma propriedade passando por vários valores em sequência
 func _chain(prop, from, steps, trans = Tween.TRANS_SINE, ease_type = Tween.EASE_OUT):
 	var delay = 0.0
 	var cur = from
@@ -317,7 +441,6 @@ func _chain(prop, from, steps, trans = Tween.TRANS_SINE, ease_type = Tween.EASE_
 		delay += s[1]
 		cur = s[0]
 
-# Ao ser colocada no mapa: cai esmagada, quica e balança, com um anel de onda
 func place_fx():
 	_reset_fx()
 	scale = Vector2(1.5, 0.55)
@@ -327,19 +450,16 @@ func place_fx():
 	_tween.start()
 	spawn_ring(Color(1, 1, 1, 0.9))
 
-# Ao clicar: cresce rápido e volta com elasticidade
 func bump(amount = 0.16):
 	_reset_fx()
 	_tween.interpolate_property(self, "scale", Vector2.ONE, Vector2.ONE * (1.0 + amount), 0.07, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	_tween.interpolate_property(self, "scale", Vector2.ONE * (1.0 + amount), Vector2.ONE, 0.4, Tween.TRANS_ELASTIC, Tween.EASE_OUT, 0.07)
 	_tween.start()
 
-# Upgrade comprado: pulo grande e anel dourado
 func upgrade_fx():
 	bump(0.25)
-	spawn_ring(Color(1, 0.85, 0.3, 0.95))
+	spawn_ring(Color(0.3, 1.0, 0.5, 0.95))
 
-# Ação inválida: treme de lado a lado e pisca vermelho
 func shake(strength = 8.0):
 	_reset_fx()
 	var delay = 0.0
@@ -360,3 +480,50 @@ func spawn_ring(color):
 	r.position = _home
 	r.z_index = 5
 	get_parent().add_child(r)
+
+# ---------- Feedback Visual do AFND (✔ e ✖) ----------
+
+func _spawn_feedback(is_ok):
+	var p = FeedbackPopup.new()
+	p.is_ok = is_ok
+	p.position = position + Vector2(0, -HIT_RADIUS * 0.75)
+	p.z_index = 25
+	get_parent().add_child(p)
+
+class FeedbackPopup extends Node2D:
+	var is_ok = true
+	var t = 0.0
+	var life = 0.65
+	var velocity = Vector2(0, -55.0)
+
+	func _process(delta):
+		t += delta
+		position += velocity * delta
+		velocity.y = lerp(velocity.y, -10.0, delta * 5.0)
+		if t >= life:
+			queue_free()
+			return
+		update()
+
+	func _draw():
+		var alpha = clamp(1.0 - (t / life), 0.0, 1.0)
+		var sc = min(t / 0.1, 1.0)
+		var r = 13.0 * sc
+
+		draw_circle(Vector2.ZERO, r, Color(0.1, 0.12, 0.18, 0.85 * alpha))
+
+		if is_ok:
+			var col = Color(0.3, 0.95, 0.45, alpha)
+			draw_arc(Vector2.ZERO, r, 0, TAU, 32, col, 2.0, true)
+			var pts = PoolVector2Array([
+				Vector2(-5, 0) * sc,
+				Vector2(-1, 4) * sc,
+				Vector2(6, -4) * sc
+			])
+			draw_polyline(pts, col, 2.5, true)
+		else:
+			var col = Color(1.0, 0.3, 0.3, alpha)
+			draw_arc(Vector2.ZERO, r, 0, TAU, 32, col, 2.0, true)
+			var sz = 4.5 * sc
+			draw_line(Vector2(-sz, -sz), Vector2(sz, sz), col, 2.5, true)
+			draw_line(Vector2(-sz, sz), Vector2(sz, -sz), col, 2.5, true)

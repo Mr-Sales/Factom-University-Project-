@@ -11,8 +11,8 @@ config_version=4
 [application]
 
 config/name="factom"
-run/main_scene="res://scenes/Main.tscn"
-config/icon="res://random bullshit/icon.png"
+run/main_scene="res://scenes/MainMenu.tscn"
+config/icon="res://random bullshit/logo.png"
 
 [autoload]
 
@@ -28,6 +28,13 @@ window/stretch/aspect="keep"
 [gui]
 
 common/drop_mouse_on_gui_input_disabled=true
+
+[importer_defaults]
+
+mp3={
+"loop": true,
+"loop_offset": 0
+}
 
 [physics]
 
