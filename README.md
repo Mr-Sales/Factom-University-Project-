@@ -1,3 +1,33 @@
+# CHANGELOG LUCA (12 e 13/12/2026)
+TEMOS UM INCÍVEL MENU NOVO, UMA LOGO, MÚSICAS E EFFEITOS SONOROS e algumas outras coisas legais
+
+**-SONS EM QUASE TUDO**
+Agora o jogo tem som de verdade.
+- hover ao passar o mouse nos botões do menu, nos slots da barra e no botão de trocar aba (no menu também toca quando navega pelo teclado);
+- click ao jogar e ao sair;
+- som ao comprar upgrade (só toca quando a compra passa mesmo, não ao clicar no ícone);
+- som ao colocar e ao mover máquina;
+- som ao melhorar máquina (velocidade, multiplicador e virar refinadora);
+- som ao montar esteira;
+- som ao vender máquina (parece uma explosão, ficou bom).
+Também ajustei o volume de todos e desliguei o loop dos efeitos.
+
+**-MÁQUINA EM CIMA DE ESTEIRA**
+Agora dá pra colocar uma máquina em cima de uma esteira e ela corta a esteira em duas e encaixa no meio. Pela barra só dá pros Inícios e as máquinas de 2º nível (diamante, estrela e robô), as que precisam do output de outra. O Fim não pode.
+Os itens que estavam andando na esteira continuam fluindo pros dois lados.
+(corrigi um bug que já existia: a célula da máquina ficava livre depois do corte e dava pra passar outra esteira por cima dela)
+
+**-MOVER MÁQUINAS**
+Nova opção "Mover" no balão da máquina. Aparece um fantasma seguindo o mouse, as esteiras ligadas são refeitas sozinhas e mostram o caminho antes de confirmar. Se alguma esteira não conseguir chegar no destino ele fica vermelho e não deixa mover, então nunca perde esteira à toa. Mover é de graça e mantém upgrades.
+Aqui dá pra mover qualquer máquina (menos o Fim) em cima de uma esteira, mesmo as que não dá pra colocar assim pela barra.
+
+**-SHIFT MANTÉM A AÇÃO**
+- Segurando Shift ao colocar uma máquina, ela continua te seguindo pra colocar várias seguidas;
+- Segurando Shift ao montar esteira, o foco passa pra máquina de destino, então dá pra encadear Início > Carvão > Diamante > Fim só clicando em sequência. Ligar no Fim encerra a cadeia.
+
+**-SPRITES E TEXTOS NOVOS**
+Mudei todos os sprites de itens do jogo pra ficar mais bonitinho, além de mudar o menu dentro do jogo e a cor de fundo
+
 # CHANGELOG RAFAEL(10/11/2026)
 
 **-TEMOS UM MENU**
