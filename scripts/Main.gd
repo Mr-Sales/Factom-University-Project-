@@ -94,7 +94,7 @@ onready var money_label = $UI/MoneyLabel
 
 func _ready():
 	add_to_group("main")
-
+	VisualServer.set_default_clear_color(Color("#40364a"))
 	font = DynamicFont.new()
 	font.font_data = GameFont
 	font.size = 22
