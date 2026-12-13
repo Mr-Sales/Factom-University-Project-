@@ -445,7 +445,10 @@ func _confirm_placing():
 		_toast("Dinheiro insuficiente")
 		return
 	_do_place(id, cell)
-	_cancel_placing()
+	if Input.is_key_pressed(KEY_SHIFT):
+		last_cell = NO_CELL
+	else:
+		_cancel_placing()
 
 func _do_place(id, cell):
 	var chk = _check_place(cell, id)
@@ -801,7 +804,15 @@ func _try_link():
 		_toast(chk.why)
 		return
 	var src = connect_from
-	_cancel_connect()
+	var keep = Input.is_key_pressed(KEY_SHIFT) and target.kind != SELLER
+	if keep:
+		src.set_ring("")
+		connect_hover = null
+		preview.clear()
+		connect_from = target
+		target.set_ring("source")
+	else:
+		_cancel_connect()
 	_build_belt(src, target, chk.path)
 	src.bump()
 	target.bump()
