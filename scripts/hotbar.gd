@@ -116,6 +116,9 @@ func setup():
 	title_lbl.rect_size = TITLE_RECT.size
 	add_child(title_lbl)
 
+	patch.visible = false
+	title_lbl.visible = false
+
 	# Setas indicadoras laterais
 	edge = Control.new()
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
