@@ -70,7 +70,8 @@ func _on_play_pressed():
 
 func _on_stack_pressed():
 	$click_play.play()
-	get_tree().change_scene("res://scenes/StackSelect.tscn")
+
+	get_tree().change_scene("res://scenes/StackMode.tscn")
 
 func _on_PlayButton_mouse_entered():
 	$hover.play()
