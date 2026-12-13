@@ -23,12 +23,12 @@ const START_MACHINES = ["start", "end", "circle"]
 const CATALOG = {
 	"start":    {"kind": SPAWNER,  "shape": "circle",   "price": 250,  "icon": "estado_inicio",    "tip": "Início (mineração)"},
 	"end":      {"kind": SELLER,   "shape": "circle",   "price": 250,  "icon": "estado_fim",       "tip": "Fim (venda)"},
-	"circle":   {"kind": REFINERY, "shape": "circle",   "price": 20,   "icon": "estado_circulo",   "tip": "Máquina do círculo"},
-	"triangle": {"kind": REFINERY, "shape": "triangle", "price": 60,   "icon": "estado_triangulo", "tip": "Máquina do triângulo"},
+	"circle":   {"kind": REFINERY, "shape": "circle",   "price": 20,   "icon": "estado_circulo",   "tip": "Máquina do carvão"},
+	"triangle": {"kind": REFINERY, "shape": "triangle", "price": 60,   "icon": "estado_triangulo", "tip": "Máquina do prisma"},
 	"square":   {"kind": REFINERY, "shape": "square",   "price": 150,  "icon": "estado_quadrado",  "tip": "Máquina do quadrado"},
-	"hexagon":  {"kind": REFINERY, "shape": "hexagon",  "price": 400,  "icon": "estado_octogono",  "tip": "Máquina do octógono",  "tier": 2, "source": "circle"},
+	"hexagon":  {"kind": REFINERY, "shape": "hexagon",  "price": 400,  "icon": "estado_octogono",  "tip": "Máquina do diamante",  "tier": 2, "source": "circle"},
 	"star":     {"kind": REFINERY, "shape": "star",     "price": 900,  "icon": "estado_estrela",   "tip": "Máquina da estrela",   "tier": 2, "source": "triangle"},
-	"diamond":  {"kind": REFINERY, "shape": "diamond",  "price": 2000, "icon": "estado_losangulo", "tip": "Máquina do losango",   "tier": 2, "source": "square"},
+	"diamond":  {"kind": REFINERY, "shape": "diamond",  "price": 2000, "icon": "estado_losangulo", "tip": "Máquina do robô",      "tier": 2, "source": "square"},
 }
 
 const SPEED_COST_MULT = [1.5, 3.0, 6.0]
@@ -49,8 +49,8 @@ const RAW_VALUES = {
 }
 const RAW_VALUE = 1
 
-const SHAPE_LABELS = {"circle": "círculo", "triangle": "triângulo", "square": "quadrado"}
-const ALL_LABELS = {"circle": "círculo", "triangle": "triângulo", "square": "quadrado", "hexagon": "octógono", "star": "estrela", "diamond": "losango"}
+const SHAPE_LABELS = {"circle": "carvão", "triangle": "prisma", "square": "quadrado"}
+const ALL_LABELS = {"circle": "carvão", "triangle": "prisma", "square": "quadrado", "hexagon": "diamante bruto", "star": "estrela", "diamond": "robô"}
 
 var money = 1000000
 var free_used = {}
@@ -145,7 +145,7 @@ func _ready():
 	upgrade_window.connect("buy_pressed", self, "_buy_upgrade")
 
 	_update_ui()
-	_toast("Posicione o Início, o Círculo e o Fim para começar!", 5.0)
+	_toast("Posicione o Início, a máquina do carvão e o Fim para começar!", 5.0)
 
 # ---------- preços ----------
 
@@ -685,7 +685,7 @@ func _buy_convert(m):
 	m.set_mode("refine")
 	m.upgrade_fx()
 	_update_ui()
-	_toast("Agora ela refina o " + ALL_LABELS[m.accepted_shape] + "!", 3.0)
+	_toast("Agora ela é refinadora de " + ALL_LABELS[m.accepted_shape] + "!", 3.0)
 
 func _set_filter(m, shape):
 	m.set_filter(shape)
