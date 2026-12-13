@@ -1,3 +1,7 @@
+# MODO PILHA — NOVO MINIGAME
+
+Novo modo de autômatos de pilha acessível pelo menu principal. Veja [MODO_PILHA.md](MODO_PILHA.md) para instruções de jogo, modelo formal, arquivos e testes.
+
 # CHANGELOG LUCA (12 e 13/12/2026)
 TEMOS UM INCÍVEL MENU NOVO, UMA LOGO, MÚSICAS E EFFEITOS SONOROS e algumas outras coisas legais
 
@@ -26,7 +30,7 @@ Aqui dá pra mover qualquer máquina (menos o Fim) em cima de uma esteira, mesmo
 - Segurando Shift ao montar esteira, o foco passa pra máquina de destino, então dá pra encadear Início > Carvão > Diamante > Fim só clicando em sequência. Ligar no Fim encerra a cadeia.
 
 **-SPRITES E TEXTOS NOVOS**
-Mudei todos os sprites de itens do jogo pra ficar mais bonitinho, além de mudar o menu dentro do jogo e a cor de fundo
+Mudei todos os sprites de itens do jogo pra ficar mais bonitinho, atualizei toda a interface, todos os botões e coisas apra ficar legal
 
 # CHANGELOG RAFAEL(10/11/2026)
 

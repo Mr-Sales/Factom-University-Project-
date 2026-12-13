@@ -8,6 +8,8 @@ signal upgrade_clicked(id)
 signal tab_changed(tab)
 
 const FontData = preload("res://random bullshit/Monocraft.otf")
+const ButtonFx = preload("res://scripts/ButtonFx.gd")
+const UiStyle = preload("res://scripts/UiStyle.gd")
 
 const TAB_MACHINES = "machines"
 const TAB_UPGRADES = "upgrades"
@@ -19,6 +21,7 @@ const UPGRADE_W = 220.0
 const CLIP_LEFT = 192.0      # onde começa a área que rola
 const CLIP_RIGHT = 24.0      # margem direita da área que rola
 const SCROLL_STEP = 160.0    # quanto cada "clique" da roda anda
+const ITEM_PAD = 10.0        # quanto a lista começa e termina afastada das bordas, para o slot crescer no hover
 
 const PANEL_COLOR = Color(0.356863, 0.34902, 0.427451, 1)
 const TITLE_COLOR = Color(0.313725, 0.305882, 0.380392, 1)
@@ -31,6 +34,10 @@ var affordable = {}
 var active = ""
 var tab = TAB_MACHINES
 
+# coisas para os botões
+var sb_normal = null
+var sb_hover = null
+var sb_pressed = null
 
 var font = null
 var font_name = null
@@ -62,6 +69,11 @@ func _font(size):
 	return f
 
 func setup():
+	sb_normal = UiStyle.nine(preload("res://random bullshit/botoes/botao_interface.png"), 5, Sprites.PIXEL_SCALE)
+	sb_normal = UiStyle.nine(preload("res://random bullshit/botoes/botao_interface.png"), 5, Sprites.PIXEL_SCALE)
+	sb_hover = UiStyle.tinted(sb_normal, Color(1.15, 1.15, 1.15))
+	sb_pressed = UiStyle.tinted(sb_normal, Color(0.8, 0.8, 0.8))
+	
 	font = _font(24)
 	font_name = _font(16)
 	font_price = _font(20)
@@ -86,6 +98,7 @@ func setup():
 
 	# Botão de alternar abas
 	toggle = Button.new()
+	UiStyle.apply(toggle, sb_normal, sb_hover, sb_pressed)
 	toggle.focus_mode = Control.FOCUS_NONE
 	toggle.add_font_override("font", font_toggle)
 	toggle.anchor_top = 0.5
@@ -96,6 +109,7 @@ func setup():
 	toggle.margin_bottom = SLOT_H / 2.0
 	toggle.connect("pressed", self, "_on_toggle")
 	toggle.connect("mouse_entered", self, "_on_toggle_hover")
+	toggle.add_child(ButtonFx.new()) # animações bonitinhas
 	add_child(toggle)
 
 	# Título da aba
@@ -183,6 +197,7 @@ func _box():
 
 func add_machine_slot(id, icon_tex, tip):
 	var b = Button.new()
+	UiStyle.apply(b, sb_normal, sb_hover, sb_pressed)
 	b.rect_min_size = Vector2(120, SLOT_H)
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -190,6 +205,9 @@ func add_machine_slot(id, icon_tex, tip):
 	b.connect("button_down", self, "_on_down", [id])
 	b.connect("button_up", self, "_on_up", [id])
 	b.connect("mouse_entered", self, "_on_slot_hover")
+	var fx = ButtonFx.new()
+	fx.click_pulse = false
+	b.add_child(fx)
 
 	var icon = TextureRect.new()
 	icon.texture = icon_tex
@@ -276,12 +294,14 @@ func _pop(lbl):
 
 func add_upgrade_slot(id, icon_tex, short_name, tip):
 	var b = Button.new()
+	UiStyle.apply(b, sb_normal, sb_hover, sb_pressed)
 	b.rect_min_size = Vector2(UPGRADE_W, SLOT_H)
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.hint_tooltip = tip
 	b.connect("pressed", self, "_on_upgrade_pressed", [id])
 	b.connect("mouse_entered", self, "_on_slot_hover")
+	b.add_child(ButtonFx.new()) # animações bonitinhas botão
 
 	var icon = TextureRect.new()
 	icon.texture = icon_tex
@@ -330,7 +350,7 @@ func refresh_upgrades(states):
 		if st.state == "bought":
 			pl.text = "Comprado"
 			pl.add_color_override("font_color", Color(0.5, 1, 0.6))
-			b.modulate = Color(0.8, 1, 0.85)
+			b.modulate = Color.white
 		elif st.state == "locked":
 			pl.text = "$" + str(st.price)
 			pl.add_color_override("font_color", Color(0.75, 0.75, 0.85))
@@ -349,7 +369,7 @@ func _in_clip():
 	return clip.get_global_rect().has_point(get_viewport().get_mouse_position())
 
 func _max_scroll():
-	return max(0.0, _box().get_combined_minimum_size().x - clip.rect_size.x)
+	return max(0.0, _box().get_combined_minimum_size().x + ITEM_PAD * 2.0 - clip.rect_size.x)
 
 func _thumb_geometry():
 	var mx = _max_scroll()
@@ -391,7 +411,7 @@ func _drag_to_mouse(local_x):
 	var pct = clamp(target_x / geom.travel, 0.0, 1.0)
 	scroll_target[tab] = pct * mx
 	scroll_cur[tab] = scroll_target[tab]
-	_box().rect_position.x = -round(scroll_cur[tab])
+	_box().rect_position.x = -round(scroll_cur[tab]) + ITEM_PAD
 	scrollbar.update()
 	edge.update()
 
@@ -437,7 +457,7 @@ func _process(delta):
 		scroll_cur[tab] = cur
 
 	var box = _box()
-	box.rect_position = Vector2(-round(cur), round((clip.rect_size.y - SLOT_H) / 2.0))
+	box.rect_position = Vector2(-round(cur) + ITEM_PAD, round((clip.rect_size.y - SLOT_H) / 2.0))
 	if cur != old or mx != last_max:
 		last_max = mx
 		edge.update()

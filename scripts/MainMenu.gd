@@ -1,5 +1,7 @@
 extends Control
 
+const ButtonFx = preload("res://scripts/ButtonFx.gd")
+
 const VELOCIDADE = 100.0
 const TEMPO_QUEDA = 2.4
 const TEMPO_SUBIDA = 2.2
@@ -14,6 +16,7 @@ const CENTRO_X = 0.5                    # x da máquina, em proporção da tela
 const FIM_X = 1                         # x onde o item some, em proporção da tela
 
 onready var play_button = $CenterContainer/VBoxContainer/PlayButton
+onready var stack_button = $CenterContainer/VBoxContainer/StackButton
 onready var quit_button = $CenterContainer/VBoxContainer/QuitButton
 onready var items_layer = $ItemsLayer
 onready var machine_layer = $MachineLayer
@@ -47,7 +50,15 @@ func _ready():
 
 	play_button.connect("pressed", self, "_on_play_pressed")
 	quit_button.connect("pressed", self, "_on_quit_pressed")
+	stack_button.connect("pressed", self, "_on_stack_pressed")
 	play_button.grab_focus()
+	
+	# animações legais para os botões
+	play_button.add_child(ButtonFx.new())
+	quit_button.add_child(ButtonFx.new())
+	stack_button.add_child(ButtonFx.new())
+	stack_button.connect("mouse_entered", self, "_on_PlayButton_mouse_entered")
+	stack_button.connect("focus_entered", self, "_on_PlayButton_mouse_entered")
 
 	play_button.connect("focus_entered", self, "_on_PlayButton_mouse_entered")
 	quit_button.connect("focus_entered", self, "_on_QuitButton_mouse_entered")
@@ -56,6 +67,10 @@ func _ready():
 func _on_play_pressed():
 	$click_play.play()
 	get_tree().change_scene("res://scenes/Main.tscn")
+
+func _on_stack_pressed():
+	$click_play.play()
+	get_tree().change_scene("res://scenes/StackMode.tscn")
 
 func _on_PlayButton_mouse_entered():
 	$hover.play()

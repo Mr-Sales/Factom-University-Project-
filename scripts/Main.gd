@@ -9,6 +9,7 @@ const UpgradeWindowScript = preload("res://scripts/UpgradeWindow.gd")
 const UpgradesData = preload("res://scripts/Upgrades.gd")
 const Ring = preload("res://scripts/Ring.gd")
 const GameFont = preload("res://random bullshit/Monocraft.otf")
+const ButtonFx = preload("res://scripts/ButtonFx.gd")
 
 const CELL = 60
 const NO_CELL = Vector2(99999, 99999)

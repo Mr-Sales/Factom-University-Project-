@@ -1,7 +1,8 @@
-extends Button
+extends BaseButton
 
 func _ready():
 	connect("pressed", self, "_on_pressed")
+	add_child(preload("res://scripts/ButtonFx.gd").new())
 
 func _on_pressed():
 	$"../../sons/click_exit".play()

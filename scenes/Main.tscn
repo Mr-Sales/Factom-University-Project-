@@ -87,13 +87,13 @@ volume_db = -9.541
 stream = ExtResource( 15 )
 volume_db = -4.814
 
-[node name="musica" type="AudioStreamPlayer2D" parent="sons"]
+[node name="musica" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 14 )
 volume_db = -0.126
 autoplay = true
 
 [node name="hover" type="AudioStreamPlayer" parent="sons"]
 stream = ExtResource( 10 )
-volume_db = -2.364
+volume_db = -16.0
 
 [connection signal="mouse_entered" from="UI/BackButton" to="UI/BackButton" method="_on_BackButton_mouse_entered"]

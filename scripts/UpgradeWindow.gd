@@ -6,6 +6,8 @@ signal buy_pressed(id)
 signal closed
 
 const FontData = preload("res://random bullshit/Monocraft.otf")
+const UiStyle = preload("res://scripts/UiStyle.gd")
+const Sprites = preload("res://scripts/Sprites.gd")
 
 const BG = Color(0.101961, 0.137255, 0.219608, 0.99)
 const BORDER = Color(0.36, 0.47, 0.65, 1)
@@ -47,17 +49,11 @@ func _ready():
 	center.set_anchors_and_margins_preset(Control.PRESET_WIDE)
 
 	panel = PanelContainer.new()
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = BG
-	sb.border_color = BORDER
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 20
-	sb.content_margin_right = 20
-	sb.content_margin_top = 18
-	sb.content_margin_bottom = 18
-	sb.shadow_size = 8
-	sb.shadow_color = Color(0, 0, 0, 0.4)
+	var sb = UiStyle.nine(preload("res://random bullshit/botoes/botao_interface.png"), 7, Sprites.PIXEL_SCALE)
+	sb.content_margin_left = 28
+	sb.content_margin_right = 28
+	sb.content_margin_top = 24
+	sb.content_margin_bottom = 24
 	panel.add_stylebox_override("panel", sb)
 	center.add_child(panel)
 
@@ -104,11 +100,11 @@ func _ready():
 	row.add_constant_override("separation", 12)
 	vb.add_child(row)
 
-	close_btn = _make_button("Fechar", BTN, BTN_HOVER)
+	close_btn = _make_button("Fechar", preload("res://random bullshit/botoes/cancelar.png"), preload("res://random bullshit/botoes/cancelar_hover.png"))
 	close_btn.connect("pressed", self, "close")
 	row.add_child(close_btn)
 
-	buy_btn = _make_button("Comprar", BTN_BUY, BTN_BUY_HOVER)
+	buy_btn = _make_button("Comprar", preload("res://random bullshit/botoes/comprar.png"), preload("res://random bullshit/botoes/comprar_hover.png"))
 	buy_btn.connect("pressed", self, "_on_buy")
 	row.add_child(buy_btn)
 
@@ -123,25 +119,35 @@ func _font(size):
 	f.use_mipmaps = false
 	return f
 
-func _make_button(text, color, hover):
+func _sprite_box(tex):
+	var sb = StyleBoxTexture.new()
+	sb.texture = tex
+	return sb
+
+func _make_button(text, tex, tex_hover = null, tex_pressed = null):
 	var b = Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.rect_min_size = Vector2(160, 44)
+	b.rect_min_size = tex.get_size() * Sprites.PIXEL_SCALE
 	b.add_font_override("font", _font(20))
-	b.add_stylebox_override("normal", _flat(color))
-	b.add_stylebox_override("hover", _flat(hover))
-	b.add_stylebox_override("pressed", _flat(BTN_PRESSED))
-	b.add_stylebox_override("disabled", _flat(BTN_OFF))
-	return b
 
-func _flat(color):
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	return sb
+	var normal = _sprite_box(tex)
+	var hover = _sprite_box(tex_hover) if tex_hover != null else UiStyle.tinted(normal, Color(1.15, 1.15, 1.15))
+	var pressed = _sprite_box(tex_pressed) if tex_pressed != null else UiStyle.tinted(normal, Color(0.8, 0.8, 0.8))
+	b.add_stylebox_override("normal", normal)
+	b.add_stylebox_override("hover", hover)
+	b.add_stylebox_override("pressed", pressed)
+	b.add_stylebox_override("disabled", UiStyle.tinted(normal, Color(0.6, 0.6, 0.6, 0.8)))
+	b.add_stylebox_override("focus", StyleBoxEmpty.new())
+
+	var invisivel = Color(0, 0, 0, 0)
+	b.add_color_override("font_color", invisivel)
+	b.add_color_override("font_color_hover", invisivel)
+	b.add_color_override("font_color_pressed", invisivel)
+	b.add_color_override("font_color_disabled", invisivel)
+
+	b.add_child(preload("res://scripts/ButtonFx.gd").new())
+	return b
 
 # def: um item de Upgrades.LIST; info: {"state", "price", "afford", "missing", "reason"}
 func show_upgrade(def, info, texture):
