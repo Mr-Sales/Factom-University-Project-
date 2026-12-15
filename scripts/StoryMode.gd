@@ -1,6 +1,13 @@
 extends Node2D
 
 const Model = preload("res://scripts/StoryModel.gd")
+const ButtonFx = preload("res://scripts/ButtonFx.gd")
+const CLICK = preload("res://random bullshit/efeitos sonoros/click.wav")
+const SUCCESS = preload("res://random bullshit/efeitos sonoros/powerUp.wav")
+const MACHINE_SOUND = preload("res://random bullshit/efeitos sonoros/melhorar_maquina.mp3")
+const MUSIC = preload("res://random bullshit/musicas/The Facsimile - Amos Roddy.mp3")
+const CELL = 60.0
+const SR = 58.0  # raio das máquinas (sprite de 116 px)
 const FONT = preload("res://random bullshit/Monocraft.otf")
 const MENU_THEME = preload("res://scenes/menu_theme.tres")
 const D = 3  # Diamante
@@ -43,6 +50,10 @@ var accepted_now = false
 var won = false
 var message = ""
 var fonts = {}
+var click_sound
+var success_sound
+var machine_sound
+var last_step = 0
 
 func _ready():
 	if Engine.has_meta("story_level"):
@@ -54,7 +65,7 @@ func _ready():
 		font.size = size
 		fonts[size] = font
 	if level == 1:
-		states = [Vector2(330, 437), Vector2(800, 375), Vector2(800, 500)]
+		states = [Vector2(330, 437), Vector2(800, 370), Vector2(800, 505)]
 		labels = ["INÍCIO", "FIM (aceita)", "DESCARTE"]
 		words = [[D, C, C], [D], [D, D, D], [C, C, C], [C, D, D], [C, C, D, C, D]]
 		message = "Aceite só as cargas que começam com Diamante."
@@ -64,9 +75,15 @@ func _ready():
 		accepting = [2]
 		words = [[C, D], [C, C, D, D], [C, C, C, D, D, D], [C, C, D], [C, D, D], [C, D, C, D]]
 		message = "O Carvão já empilha. Faltam o Diamante e o fim!"
+	click_sound = _audio(CLICK, -15.0)
+	success_sound = _audio(SUCCESS, -11.0)
+	machine_sound = _audio(MACHINE_SOUND, -12.0)
+	_music()
 	_preset()
 	for i in range(states.size()):
-		var b = _button("", Rect2(states[i] - Vector2(45, 45), Vector2(90, 90)), "_on_state", [i])
+		var b = _button("", Rect2(states[i] - Vector2(SR, SR), Vector2(SR * 2, SR * 2)), "_on_state", [i])
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.get_child(0).queue_free()
 		for style in ["normal", "hover", "pressed", "focus"]:
 			b.add_stylebox_override(style, StyleBoxEmpty.new())
 	_button("TESTAR", Rect2(910, 640, 150, 50), "_on_test", [])
@@ -88,6 +105,34 @@ func _new_rule(a, b):
 func _short(i):
 	return labels[i].split(" ")[0]
 
+func _audio(stream, volume):
+	var player = AudioStreamPlayer.new()
+	player.stream = stream
+	player.volume_db = volume
+	add_child(player)
+	return player
+
+# A música fica na raiz para não reiniciar ao trocar de nível.
+func _music():
+	if Engine.has_meta("story_music") and is_instance_valid(Engine.get_meta("story_music")):
+		return
+	var player = AudioStreamPlayer.new()
+	player.stream = MUSIC
+	player.volume_db = -13.0
+	Engine.set_meta("story_music", player)
+	get_tree().root.call_deferred("add_child", player)
+	player.call_deferred("play")
+
+func _stop_music():
+	if Engine.has_meta("story_music"):
+		var player = Engine.get_meta("story_music")
+		if is_instance_valid(player):
+			player.queue_free()
+		Engine.remove_meta("story_music")
+
+func _hover_sound():
+	click_sound.play()
+
 func _make_button(text, rect, method, args):
 	var b = Button.new()
 	b.text = text
@@ -96,6 +141,9 @@ func _make_button(text, rect, method, args):
 	b.rect_position = rect.position
 	b.rect_size = rect.size
 	b.connect("pressed", self, method, args)
+	b.connect("pressed", self, "_hover_sound")
+	b.connect("mouse_entered", self, "_hover_sound")
+	b.add_child(ButtonFx.new())
 	return b
 
 func _button(text, rect, method, args):
@@ -104,6 +152,7 @@ func _button(text, rect, method, args):
 	return b
 
 func _on_back():
+	_stop_music()
 	get_tree().change_scene("res://scenes/StackSelect.tscn")
 
 func _on_level(n):
@@ -171,6 +220,7 @@ func _unhandled_input(event):
 	_close_editor()
 
 # Qual esteira (ou etiqueta de regra) está sob o ponto.
+# Qual esteira (ou etiqueta de regra) está sob o ponto.
 func _belt_at(p):
 	var seen = []
 	for t in transitions:
@@ -178,13 +228,12 @@ func _belt_at(p):
 		if seen.has(key):
 			continue
 		seen.append(key)
-		var pts = _points(key[0], key[1])
+		var pts = _route(key[0], key[1])
 		for i in range(pts.size() - 1):
-			if Geometry.get_closest_point_to_segment_2d(p, pts[i], pts[i + 1]).distance_to(p) < 16:
+			if Geometry.get_closest_point_to_segment_2d(p, pts[i], pts[i + 1]).distance_to(p) < 24:
 				return key
-		var mid = _mid(pts)
 		for i in range(_rule_ids(key).size()):
-			var c = mid + Vector2(0, -28 - i * 30)
+			var c = _label_pos(key, i)
 			if abs(p.x - c.x) < 62 and abs(p.y - c.y) < 15:
 				return key
 	return null
@@ -343,6 +392,7 @@ func _on_test():
 func _next_word():
 	word_index += 1
 	step = 0.0
+	last_step = 0
 	marked = false
 	if word_index < words.size():
 		var result = Model.run(words[word_index], transitions, accepting)
@@ -359,6 +409,7 @@ func _next_word():
 	var counter = _counterexample([])
 	won = counter == null
 	if won:
+		success_sound.play()
 		message = "NÍVEL %d CONCLUÍDO!" % level
 	else:
 		var names = []
@@ -377,13 +428,27 @@ func _counterexample(word):
 				return found
 	return null
 
+# Som ao chegar em cada máquina: retirou da pilha ou empilhou.
+func _step_sounds():
+	var i = int(step)
+	while last_step < i and last_step < used.size():
+		var t = transitions[used[last_step]]
+		if t.top != ANY and t.top != EPS:
+			machine_sound.play()
+		elif t.push != EPS:
+			click_sound.play()
+		last_step += 1
+
 func _process(delta):
 	if word_index >= 0:
 		step += delta * SPEED
+		_step_sounds()
 		var last = path.size() - 1
 		if not marked and step >= last:
 			marked = true
 			results.append(accepted_now == _expected(words[word_index]))
+			if accepted_now:
+				success_sound.play()
 		if step >= last + 0.7:
 			_next_word()
 	update()
@@ -391,16 +456,116 @@ func _process(delta):
 # ---------- desenho ----------
 
 # Pontos da esteira entre dois estados (loop quando são iguais).
-func _points(a, b):
+# Percurso da esteira em ângulos retos, de borda a borda das máquinas.
+func _route(a, b):
 	var p = states[a]
 	var q = states[b]
 	if a == b:
-		return [p + Vector2(-25, -45), p + Vector2(-55, -75), p + Vector2(55, -75), p + Vector2(25, -45)]
-	var side = (q - p).normalized().tangent() * 18
-	return [p + side + (q - p).normalized() * 55, q + side - (q - p).normalized() * 55]
+		return [p + Vector2(-28, -(SR - 6)), p + Vector2(-28, -(SR + 52)), p + Vector2(28, -(SR + 52)), p + Vector2(28, -(SR - 6))]
+	var off = _lane(a, b)
+	var d = q - p
+	var pts = []
+	if abs(d.x) >= abs(d.y):
+		var sx = sign(d.x)
+		var s = Vector2(p.x + sx * (SR + 6), p.y + off)
+		var e = Vector2(q.x - sx * (SR + 6), q.y + off)
+		var mx = (s.x + e.x) / 2.0
+		pts = [s, Vector2(mx, s.y), Vector2(mx, e.y), e]
+	else:
+		var sy = sign(d.y)
+		var s = Vector2(p.x + off, p.y + sy * (SR + 6))
+		var e = Vector2(q.x + off, q.y - sy * (SR + 6))
+		var my = (s.y + e.y) / 2.0
+		pts = [s, Vector2(s.x, my), Vector2(e.x, my), e]
+	return _compact(pts)
 
-func _mid(pts):
-	return (pts[pts.size() / 2 - 1] + pts[pts.size() / 2]) / 2
+# Faixa lateral: se existe a esteira de volta, cada uma anda de um lado.
+func _lane(a, b):
+	for t in transitions:
+		if t.from == b and t.to == a:
+			return -30.0 if a < b else 30.0
+	return 0.0
+
+func _compact(pts):
+	var out = []
+	for p in pts:
+		if out.empty() or out[-1].distance_to(p) > 1.0:
+			out.append(p)
+	var i = 1
+	while i < out.size() - 1:
+		var d1 = (out[i] - out[i - 1]).normalized()
+		var d2 = (out[i + 1] - out[i]).normalized()
+		if d1.distance_to(d2) < 0.01:
+			out.remove(i)
+		else:
+			i += 1
+	return out
+
+func _length(pts):
+	var total = 0.0
+	for i in range(pts.size() - 1):
+		total += pts[i].distance_to(pts[i + 1])
+	return total
+
+# Ponto a uma fração (0 a 1) do comprimento do percurso.
+func _point_on(pts, f):
+	var target = _length(pts) * clamp(f, 0.0, 1.0)
+	for i in range(pts.size() - 1):
+		var seg = pts[i].distance_to(pts[i + 1])
+		if target <= seg or i == pts.size() - 2:
+			return pts[i].linear_interpolate(pts[i + 1], target / max(seg, 0.001))
+		target -= seg
+	return pts[0]
+
+func _axis(v):
+	var n = v.normalized()
+	return Vector2(round(n.x), round(n.y))
+
+# Mesma orientação usada em Belt.gd (sprite base liga esquerda e baixo).
+func _curve_rotation(d_in, d_out):
+	var sides = [-d_in, d_out]
+	if sides.has(Vector2.LEFT) and sides.has(Vector2.UP):
+		return PI / 2.0
+	if sides.has(Vector2.UP) and sides.has(Vector2.RIGHT):
+		return PI
+	if sides.has(Vector2.RIGHT) and sides.has(Vector2.DOWN):
+		return 3.0 * PI / 2.0
+	return 0.0
+
+func _tile(key, pos, angle, tint):
+	draw_set_transform(pos, angle, Vector2.ONE)
+	draw_texture_rect(Sprites.get_texture(key), Rect2(Vector2(-28, -28), Vector2(56, 56)), false, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_route(pts, tint):
+	for i in range(pts.size()):
+		var d_in = _axis(pts[i] - pts[i - 1]) if i > 0 else Vector2.ZERO
+		var d_out = _axis(pts[i + 1] - pts[i]) if i < pts.size() - 1 else Vector2.ZERO
+		if i > 0 and i < pts.size() - 1:
+			_tile("esteira_curva", pts[i], _curve_rotation(d_in, d_out), tint)
+		else:
+			_tile("esteira", pts[i], (d_out if i == 0 else d_in).angle(), tint)
+		if i < pts.size() - 1:
+			var seg = pts[i + 1] - pts[i]
+			var n = int(ceil(seg.length() / 56.0 - 0.01))  # tiles encostados, sem frestas
+			for k in range(1, n):
+				_tile("esteira", pts[i] + seg * (float(k) / n), d_out.angle(), tint)
+
+func _arrow(at, dir, color):
+	var side = dir.tangent()
+	draw_colored_polygon(PoolVector2Array([at + dir * 14, at - dir * 8 + side * 11, at - dir * 8 - side * 11]), color)
+
+# Posição da etiqueta n da esteira: acima (ou abaixo, na faixa de volta).
+func _label_pos(key, n):
+	var pts = _route(key[0], key[1])
+	if key[0] == key[1]:
+		return (pts[1] + pts[2]) / 2.0 + Vector2(126, -n * 30)
+	var mid = _point_on(pts, 0.5)
+	if _lane(key[0], key[1]) > 0.0:
+		return mid + Vector2(0, 44 + n * 30)
+	return mid + Vector2(0, -44 - n * 30)
+
+
 
 func _icon(symbol, center, size = 30):
 	draw_texture_rect(Sprites.get_texture(SHAPES[symbol]), Rect2(center - Vector2.ONE * size / 2, Vector2.ONE * size), false)
@@ -432,10 +597,10 @@ func _draw():
 	_draw_belts(current_rule)
 	for i in range(states.size()):
 		if i == origin:
-			draw_arc(states[i], 52, 0, TAU, 48, GOLD, 4.0)
+			draw_arc(states[i], SR + 4, 0, TAU, 48, GOLD, 4.0)
 		var sprite = "estado_fim" if accepting.has(i) else ("estado_inicio" if i == 0 else "estado_circulo")
-		draw_texture_rect(Sprites.get_texture(sprite), Rect2(states[i] - Vector2(48, 48), Vector2(96, 96)), false)
-		_center(labels[i], states[i] + Vector2(0, 62))
+		draw_texture_rect(Sprites.get_texture(sprite), Rect2(states[i] - Vector2(SR, SR), Vector2(SR * 2, SR * 2)), false)
+		_center(labels[i], states[i] + Vector2(0, SR + 12))
 	_draw_top()
 	if word_index >= 0:
 		_draw_token()
@@ -457,10 +622,8 @@ func _draw_token():
 	var pos = states[path[last]]
 	var star = false
 	if i < last:
-		var pts = _points(path[i], path[i + 1])
-		var f = (step - i) * (pts.size() - 1)
-		var k = int(f)
-		pos = pts[k].linear_interpolate(pts[k + 1], f - k)
+		var travel = [states[path[i]]] + _route(path[i], path[i + 1]) + [states[path[i + 1]]]
+		pos = _point_on(travel, step - i)
 		star = transitions[used[i]].read == EPS
 	var shift = 0
 	if star:
@@ -480,19 +643,19 @@ func _draw_belts(current_rule):
 	if not editing.empty() and not groups.has(editing):
 		groups[editing] = []
 	for key in groups:
-		var pts = _points(key[0], key[1])
-		var color = GOLD if key == editing else MUTED
-		for i in range(pts.size() - 1):
-			draw_line(pts[i], pts[i + 1], color, 10.0)
-		var tip = pts[-1]
-		var dir = (tip - pts[-2]).normalized()
-		draw_colored_polygon(PoolVector2Array([tip + dir * 8, tip - dir * 14 + dir.tangent() * 13, tip - dir * 14 - dir.tangent() * 13]), color)
-		var mid = _mid(pts)
+		var pts = _route(key[0], key[1])
+		var editing_now = key == editing
+		var tint = Color(1.0, 0.86, 0.55) if editing_now else Color.white
+		var color = GOLD if editing_now else CREAM
+		if _length(pts) >= 50:
+			_draw_route(pts, tint)
+			_arrow(pts[-1], _axis(pts[-1] - pts[-2]), color)
+		else:
+			_arrow(_point_on(pts, 0.5), _axis(pts[-1] - pts[0]), color)
 		for n in range(groups[key].size()):
 			var ti = groups[key][n]
-			_draw_rule(transitions[ti], mid + Vector2(0, -28 - n * 30), ti == current_rule)
+			_draw_rule(transitions[ti], _label_pos(key, n), ti == current_rule)
 
-# Etiqueta da regra: lê , topo / empilha
 func _draw_rule(t, c, active):
 	var wide = 62 if uses_stack else 22
 	draw_rect(Rect2(c.x - wide, c.y - 13, wide * 2, 26), Color(0.15, 0.13, 0.19, 0.9))

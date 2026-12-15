@@ -1,6 +1,8 @@
 extends Control
 
 const FONT = preload("res://random bullshit/Monocraft.otf")
+const ButtonFx = preload("res://scripts/ButtonFx.gd")
+const CLICK = preload("res://random bullshit/efeitos sonoros/click.wav")
 const MENU_THEME = preload("res://scenes/menu_theme.tres")
 
 func _ready():
@@ -27,7 +29,17 @@ func _ready():
 		button.rect_position = Vector2(490, 280 + i * 90)
 		button.rect_size = Vector2(300, 64)
 		button.connect("pressed", self, "_go", [options[i][1]])
+		button.connect("mouse_entered", self, "_click")
 		add_child(button)
+		button.add_child(ButtonFx.new())
+
+func _click():
+	var player = AudioStreamPlayer.new()
+	player.stream = CLICK
+	player.volume_db = -15.0
+	add_child(player)
+	player.play()
+	player.connect("finished", player, "queue_free")
 
 func _go(scene):
 	get_tree().change_scene("res://scenes/%s.tscn" % scene)
